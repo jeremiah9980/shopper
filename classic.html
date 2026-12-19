@@ -1,0 +1,100 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Cart Check • Runner companion</title>
+<style>
+*{box-sizing:border-box}body{background:#f2f5f2;color:#163d36;font:16px system-ui;margin:0}main{max-width:680px;margin:auto;padding:18px}header{background:#103c34;color:white;padding:22px;border-radius:22px}h1{margin:4px 0 14px;letter-spacing:-1px}small{letter-spacing:2px;color:#bcf29b;font-weight:bold}input,button,textarea,select{font:inherit;border:1px solid #cedad5;border-radius:11px;padding:11px;background:white;color:inherit;min-width:0}button{cursor:pointer;font-weight:600}button.active,.go{background:#c2f78d;color:#123c30;border-color:transparent}header select{color:#123c30;flex:1}header button{background:transparent}div,nav,label{display:flex;gap:6px;align-items:center}nav{margin:14px 0;display:grid;grid-template-columns:repeat(4,1fr)}nav button{padding:13px 0;font-size:14px}article,details{background:white;border-radius:16px;padding:14px;margin:10px 0}summary{font-weight:700;cursor:pointer}textarea,progress,input[type=file]{width:100%;margin:9px 0}progress{accent-color:#20805a;height:10px}p,output{font-size:14px;line-height:1.5}label{flex:1;overflow-wrap:anywhere}input[type=checkbox]{width:26px;height:26px;flex:none;accent-color:#147359}article.done{background:#e0ecdf}article button{font-size:13px}video{width:100%;max-height:300px;background:#111}#status{display:block;color:#914119}#filter{width:100%}footer{font-size:13px;margin-top:24px;color:#506961}#items{display:block}b{color:#157157}
+article div{flex-wrap:wrap}article label{flex-basis:100%}article button{padding:9px 16px}header select{width:50%}img{border-radius:8px} </style>
+<main><header><small>H-E-B  /  RUNNER COMPANION</small><h1>Cart Check</h1><div><select aria-label="Current order" id=orders></select><button id=add>+ Order</button></div></header>
+<details id=panel open><summary>Import & review items</summary>
+<p>For new imports, select one customer in Runner before recording. Scroll slowly with overlapping views, pausing for a second on each screen. Keep customer details out of view. Choose a video, screenshot or saved Cart Check HTML batch.</p>
+<input type=file id=file accept="video/*,image/*,.html">
+<video id=clip hidden controls muted playsinline></video>
+<div><button id=scan>Import file</button><button id=stop hidden>Stop</button></div>
+<output id=status aria-live=polite></output>
+<p>Check against Runner. Repeated identical lines are combined. Remove headings, join wrapped names and verify sizes, weights and quantities. Use one row per product, with optional aisle and bag fields.</p>
+<textarea id=draft rows=7 placeholder="2 x Whole milk 1 gal | Dairy | Cold 1&#10;1 x Apples 3 lb | Produce | Bag 2"></textarea>
+<div><button class=go id=save>Add reviewed rows</button><button id=demo>Try sample</button></div></details>
+<nav id=tabs></nav><strong id=count></strong><progress id=bar max=1 value=0></progress><p id=hint></p>
+<input id=filter type=search placeholder="Find product, aisle or bag">
+<section id=items></section>
+<details><summary>Order notes & settings</summary><textarea id=notes placeholder="Substitutions, bag count, trunk location…"></textarea><div><button id=rename>Rename</button><button id=remove>Delete order</button></div></details>
+<footer>Independent checklist. Confirm substitutions, payment and delivery in Runner. Orders stay in this browser until deleted or browser data is cleared. Video is temporary. OCR loads Tesseract.js and English recognition files over the internet and processes frames in this tab. Avoid sensitive information.</footer></main>
+<script>
+const $=id=>document.getElementById(id), phases=['Shop','Bag','Checkout','Deliver'], fresh=name=>({name,items:[],notes:'',draft:'',phase:0})
+let data=JSON.parse(localStorage.getItem('shopper-v1')||'null')||[fresh('Order A')],o=data[0],busy=false,cancel=false
+function persist(){localStorage.setItem('shopper-v1',JSON.stringify(data))}
+function switchTo(x){o=x;$('orders').replaceChildren(...data.map(a=>new Option(a.name)));$('orders').selectedIndex=data.indexOf(o);$('draft').value=o.draft;$('notes').value=o.notes;$('filter').value='';$('panel').open=!o.items.length||!!o.draft;$('file').value='';clearVideo();$('status').textContent='';render()}
+function clearVideo(){let v=$('clip');if(v.src)URL.revokeObjectURL(v.src);v.removeAttribute('src');v.hidden=true}
+function button(s,f){let b=document.createElement('button');b.textContent=s;b.onclick=f;return b}
+function render(){
+persist();let p=o.phase,rows=o.items,n=rows.filter(r=>r.done[p]).length
+$('tabs').replaceChildren(...phases.map((s,i)=>{let b=button(s,()=>{o.phase=i;$('filter').value='';render()});if(i===p)b.className='active';return b}))
+$('count').textContent=n+' / '+rows.length+' product lines · '+['picked','bagged','checked out','delivered'][p]
+$('bar').value=n/(rows.length||1)
+$('hint').textContent=['Check each size and quantity. Edit a row for an approved replacement.','Use Edit to assign bag numbers. Check each item as it goes in.','Verify each scanned item against the order and receipt.','Match bag labels to this order before handoff.'][p]+(p&&rows.some(r=>!r.done[p-1])?' ⚠ '+phases[p-1]+' is incomplete.':'')
+let list=$('items');list.replaceChildren()
+for(let r of rows.filter(r=>r.line.toLowerCase().includes($('filter').value.toLowerCase())).sort((a,b)=>Number(a.done[p])-Number(b.done[p])||field(a,p)-field(b,p))){
+let a=document.createElement('article'),d=document.createElement('div'),l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.checked=r.done[p];if(c.checked)a.className='done';c.onchange=()=>{r.done[p]=c.checked;render()};l.append(c);if(r.photo){const img=document.createElement('img');img.src=r.photo;img.alt='';img.width=52;img.height=52;l.append(img)}const desc=document.createElement('span');const parts=r.line.split('|');const title=document.createElement('strong');title.textContent=parts.shift().trim();const where=document.createElement('span');where.style.cssText='display:block;font-size:0.86rem;margin-top:4px';where.textContent=parts.join(' · ').trim();desc.append(title,where);l.append(desc);d.append(l,button('Edit',()=>{let s=prompt('Product | Aisle | Bag',r.line);if(s?.trim()){r.line=s.trim();render()}}),button('×',()=>{if(confirm('Remove '+r.line+'?')){rows.splice(rows.indexOf(r),1);render()}}));a.append(d);list.append(a)}
+if(!rows.length)list.textContent='Import a list or try the sample to begin.'
+}
+function field(r,p){return Number((r.line.split('|')[p===0?1:2]||'').match(/\d+/)?.[0]||999)}
+$('orders').onchange=e=>switchTo(data[e.target.selectedIndex])
+$('add').onclick=()=>{let name=prompt('Order label','Order '+(data.length+1));if(name){data.push(fresh(name));switchTo(data.at(-1))}}
+$('rename').onclick=()=>{let name=prompt('Order label',o.name);if(name){o.name=name;switchTo(o)}}
+$('remove').onclick=()=>{if(confirm('Delete '+o.name+' and all its progress?')){data.splice(data.indexOf(o),1);if(!data.length)data.push(fresh('Order A'));switchTo(data[0])}}
+for(let id of ['notes','draft'])$(id).oninput=()=>{o[id]=$(id).value;persist()}
+$('filter').oninput=render
+$('demo').onclick=()=>{data.push(fresh('Sample • Blue cart'));switchTo(data.at(-1));$('draft').value='2 x Whole milk 1 gal | Dairy | Cold 1\n1 x Tortilla chips 12 oz | Aisle 6 | Bag 2\n3 x Limes | Produce | Bag 3';$('draft').oninput()}
+$('save').onclick=()=>{let lines=o.draft.split('\n').map(s=>s.trim()).filter(Boolean);if(!lines.length)return;o.items.push(...lines.map(line=>({line,done:phases.map(()=>false)})));o.draft=$('draft').value='';o.phase=0;$('filter').value='';$('panel').open=false;render()}
+$('stop').onclick=()=>cancel=true
+function waitFor(v,event){return new Promise((resolve,reject)=>{let t=setTimeout(()=>reject(Error('Video timed out. Try screenshots.')),15000);v['on'+event]=()=>{clearTimeout(t);resolve()};v.onerror=()=>{clearTimeout(t);reject(Error('Unsupported video. Try MP4 or screenshots.'))}})}
+$('scan').onclick=async()=>{
+let f=$('file').files[0],msg=s=>$('status').textContent=s;if(!f)return msg('Choose a file first.')
+if (/\.html$/i.test(f.name)) {
+  try {
+    const source = await f.text()
+    const start = source.indexOf('||[{"name"')
+    const end = source.indexOf(',o=data[0]', start)
+    if (start < 0 || end < 0) throw Error()
+    const batch = JSON.parse(source.slice(start + 2, end))
+    const imported = batch.map(order => {
+      const copy = fresh(String(order.name))
+      copy.items = order.items.map(item => ({
+        line: String(item.line),
+        photo: /^data:image\/jpeg;base64,/.test(item.photo) ? item.photo : '',
+        done: phases.map(() => false)
+      }))
+      return copy
+    })
+    if (!imported.length) throw Error()
+    const empty = data.length === 1 && !o.items.length && !o.notes && !o.draft
+    const next = empty ? imported : data.concat(imported)
+    localStorage.setItem('shopper-v1', JSON.stringify(next))
+    data = next
+    switchTo(imported[0])
+  } catch {
+    msg('Check the Cart Check batch file and available browser storage.')
+  }
+  return
+}
+let ids='orders add rename remove demo save scan file'.split(' ');ids.forEach(id=>$(id).disabled=true);cancel=false;$('stop').hidden=false;let w,v=$('clip'),img
+try{
+clearVideo();msg('Loading English text recognition…')
+if(!window.Tesseract)await new Promise((ok,no)=>{let s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=()=>no(Error('OCR download failed. Check connectivity or paste text.'));document.head.append(s)})
+w=await Tesseract.createWorker('eng');await w.setParameters({tessedit_pageseg_mode:'6'})
+let frames=1
+if(f.type.startsWith('image'))img=await createImageBitmap(f)
+else{let ready=waitFor(v,'loadeddata');v.src=URL.createObjectURL(f);v.hidden=false;v.controls=false;v.preload='auto';v.load();await ready;if(!Number.isFinite(v.duration))throw Error('Unknown duration');frames=Math.max(1,Math.ceil(v.duration*4))}
+let canvas=document.createElement('canvas'),ctx=canvas.getContext('2d'),src=img||v,width=img?img.width:v.videoWidth;canvas.width=Math.min(1200,width);canvas.height=Math.round((img?img.height:v.videoHeight)*canvas.width/width)
+let key=s=>s.toLowerCase().replace(/\s+/g,' ').trim(),seen=new Set([...o.items.map(r=>key(r.line)),...o.draft.split('\n').map(key)]),added=0
+for(let i=0;i<frames&&!cancel;i++){
+msg('Reading '+(i+1)+' of '+frames+' · '+added+' new lines')
+if(!img){let ready=waitFor(v,'seeked');v.currentTime=(i+.5)*v.duration/frames;await ready}
+ctx.drawImage(src,0,0,canvas.width,canvas.height)
+let result=await w.recognize(canvas)
+for(let line of result.data.text.split('\n').map(s=>s.trim()))if(line&&!seen.has(key(line))){seen.add(key(line));$('draft').value+=($('draft').value?'\n':'')+line;added++}
+$('draft').oninput()
+}
+msg((cancel?'Stopped. ':'Finished. ')+added+' new lines. Verify every row before adding.')
+}catch(e){msg(String(e.message||e)+' • Review any partial results.')}finally{v.controls=true;ids.forEach(id=>$(id).disabled=false);$('stop').hidden=true;img?.close();if(w)await w.terminate()}
+}
+switchTo(o)
+</script></html>

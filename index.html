@@ -1,100 +1,53 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Cart Check • Runner companion</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Shopper · Cart Check</title>
 <style>
 *{box-sizing:border-box}body{background:#f2f5f2;color:#163d36;font:16px system-ui;margin:0}main{max-width:680px;margin:auto;padding:18px}header{background:#103c34;color:white;padding:22px;border-radius:22px}h1{margin:4px 0 14px;letter-spacing:-1px}small{letter-spacing:2px;color:#bcf29b;font-weight:bold}input,button,textarea,select{font:inherit;border:1px solid #cedad5;border-radius:11px;padding:11px;background:white;color:inherit;min-width:0}button{cursor:pointer;font-weight:600}button.active,.go{background:#c2f78d;color:#123c30;border-color:transparent}header select{color:#123c30;flex:1}header button{background:transparent}div,nav,label{display:flex;gap:6px;align-items:center}nav{margin:14px 0;display:grid;grid-template-columns:repeat(4,1fr)}nav button{padding:13px 0;font-size:14px}article,details{background:white;border-radius:16px;padding:14px;margin:10px 0}summary{font-weight:700;cursor:pointer}textarea,progress,input[type=file]{width:100%;margin:9px 0}progress{accent-color:#20805a;height:10px}p,output{font-size:14px;line-height:1.5}label{flex:1;overflow-wrap:anywhere}input[type=checkbox]{width:26px;height:26px;flex:none;accent-color:#147359}article.done{background:#e0ecdf}article button{font-size:13px}video{width:100%;max-height:300px;background:#111}#status{display:block;color:#914119}#filter{width:100%}footer{font-size:13px;margin-top:24px;color:#506961}#items{display:block}b{color:#157157}
-article div{flex-wrap:wrap}article label{flex-basis:100%}article button{padding:9px 16px}header select{width:50%}img{border-radius:8px} </style>
-<main><header><small>H-E-B  /  RUNNER COMPANION</small><h1>Cart Check</h1><div><select aria-label="Current order" id=orders></select><button id=add>+ Order</button></div></header>
-<details id=panel open><summary>Import & review items</summary>
-<p>For new imports, select one customer in Runner before recording. Scroll slowly with overlapping views, pausing for a second on each screen. Keep customer details out of view. Choose a video, screenshot or saved Cart Check HTML batch.</p>
-<input type=file id=file accept="video/*,image/*,.html">
-<video id=clip hidden controls muted playsinline></video>
-<div><button id=scan>Import file</button><button id=stop hidden>Stop</button></div>
-<output id=status aria-live=polite></output>
-<p>Check against Runner. Repeated identical lines are combined. Remove headings, join wrapped names and verify sizes, weights and quantities. Use one row per product, with optional aisle and bag fields.</p>
-<textarea id=draft rows=7 placeholder="2 x Whole milk 1 gal | Dairy | Cold 1&#10;1 x Apples 3 lb | Produce | Bag 2"></textarea>
-<div><button class=go id=save>Add reviewed rows</button><button id=demo>Try sample</button></div></details>
-<nav id=tabs></nav><strong id=count></strong><progress id=bar max=1 value=0></progress><p id=hint></p>
-<input id=filter type=search placeholder="Find product, aisle or bag">
-<section id=items></section>
-<details><summary>Order notes & settings</summary><textarea id=notes placeholder="Substitutions, bag count, trunk location…"></textarea><div><button id=rename>Rename</button><button id=remove>Delete order</button></div></details>
-<footer>Independent checklist. Confirm substitutions, payment and delivery in Runner. Orders stay in this browser until deleted or browser data is cleared. Video is temporary. OCR loads Tesseract.js and English recognition files over the internet and processes frames in this tab. Avoid sensitive information.</footer></main>
-<script>
-const $=id=>document.getElementById(id), phases=['Shop','Bag','Checkout','Deliver'], fresh=name=>({name,items:[],notes:'',draft:'',phase:0})
-let data=JSON.parse(localStorage.getItem('shopper-v1')||'null')||[fresh('Order A')],o=data[0],busy=false,cancel=false
-function persist(){localStorage.setItem('shopper-v1',JSON.stringify(data))}
-function switchTo(x){o=x;$('orders').replaceChildren(...data.map(a=>new Option(a.name)));$('orders').selectedIndex=data.indexOf(o);$('draft').value=o.draft;$('notes').value=o.notes;$('filter').value='';$('panel').open=!o.items.length||!!o.draft;$('file').value='';clearVideo();$('status').textContent='';render()}
-function clearVideo(){let v=$('clip');if(v.src)URL.revokeObjectURL(v.src);v.removeAttribute('src');v.hidden=true}
-function button(s,f){let b=document.createElement('button');b.textContent=s;b.onclick=f;return b}
-function render(){
-persist();let p=o.phase,rows=o.items,n=rows.filter(r=>r.done[p]).length
-$('tabs').replaceChildren(...phases.map((s,i)=>{let b=button(s,()=>{o.phase=i;$('filter').value='';render()});if(i===p)b.className='active';return b}))
-$('count').textContent=n+' / '+rows.length+' product lines · '+['picked','bagged','checked out','delivered'][p]
-$('bar').value=n/(rows.length||1)
-$('hint').textContent=['Check each size and quantity. Edit a row for an approved replacement.','Use Edit to assign bag numbers. Check each item as it goes in.','Verify each scanned item against the order and receipt.','Match bag labels to this order before handoff.'][p]+(p&&rows.some(r=>!r.done[p-1])?' ⚠ '+phases[p-1]+' is incomplete.':'')
-let list=$('items');list.replaceChildren()
-for(let r of rows.filter(r=>r.line.toLowerCase().includes($('filter').value.toLowerCase())).sort((a,b)=>Number(a.done[p])-Number(b.done[p])||field(a,p)-field(b,p))){
-let a=document.createElement('article'),d=document.createElement('div'),l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.checked=r.done[p];if(c.checked)a.className='done';c.onchange=()=>{r.done[p]=c.checked;render()};l.append(c);if(r.photo){const img=document.createElement('img');img.src=r.photo;img.alt='';img.width=52;img.height=52;l.append(img)}const desc=document.createElement('span');const parts=r.line.split('|');const title=document.createElement('strong');title.textContent=parts.shift().trim();const where=document.createElement('span');where.style.cssText='display:block;font-size:0.86rem;margin-top:4px';where.textContent=parts.join(' · ').trim();desc.append(title,where);l.append(desc);d.append(l,button('Edit',()=>{let s=prompt('Product | Aisle | Bag',r.line);if(s?.trim()){r.line=s.trim();render()}}),button('×',()=>{if(confirm('Remove '+r.line+'?')){rows.splice(rows.indexOf(r),1);render()}}));a.append(d);list.append(a)}
-if(!rows.length)list.textContent='Import a list or try the sample to begin.'
-}
-function field(r,p){return Number((r.line.split('|')[p===0?1:2]||'').match(/\d+/)?.[0]||999)}
-$('orders').onchange=e=>switchTo(data[e.target.selectedIndex])
-$('add').onclick=()=>{let name=prompt('Order label','Order '+(data.length+1));if(name){data.push(fresh(name));switchTo(data.at(-1))}}
-$('rename').onclick=()=>{let name=prompt('Order label',o.name);if(name){o.name=name;switchTo(o)}}
-$('remove').onclick=()=>{if(confirm('Delete '+o.name+' and all its progress?')){data.splice(data.indexOf(o),1);if(!data.length)data.push(fresh('Order A'));switchTo(data[0])}}
-for(let id of ['notes','draft'])$(id).oninput=()=>{o[id]=$(id).value;persist()}
-$('filter').oninput=render
-$('demo').onclick=()=>{data.push(fresh('Sample • Blue cart'));switchTo(data.at(-1));$('draft').value='2 x Whole milk 1 gal | Dairy | Cold 1\n1 x Tortilla chips 12 oz | Aisle 6 | Bag 2\n3 x Limes | Produce | Bag 3';$('draft').oninput()}
-$('save').onclick=()=>{let lines=o.draft.split('\n').map(s=>s.trim()).filter(Boolean);if(!lines.length)return;o.items.push(...lines.map(line=>({line,done:phases.map(()=>false)})));o.draft=$('draft').value='';o.phase=0;$('filter').value='';$('panel').open=false;render()}
-$('stop').onclick=()=>cancel=true
-function waitFor(v,event){return new Promise((resolve,reject)=>{let t=setTimeout(()=>reject(Error('Video timed out. Try screenshots.')),15000);v['on'+event]=()=>{clearTimeout(t);resolve()};v.onerror=()=>{clearTimeout(t);reject(Error('Unsupported video. Try MP4 or screenshots.'))}})}
-$('scan').onclick=async()=>{
-let f=$('file').files[0],msg=s=>$('status').textContent=s;if(!f)return msg('Choose a file first.')
-if (/\.html$/i.test(f.name)) {
-  try {
-    const source = await f.text()
-    const start = source.indexOf('||[{"name"')
-    const end = source.indexOf(',o=data[0]', start)
-    if (start < 0 || end < 0) throw Error()
-    const batch = JSON.parse(source.slice(start + 2, end))
-    const imported = batch.map(order => {
-      const copy = fresh(String(order.name))
-      copy.items = order.items.map(item => ({
-        line: String(item.line),
-        photo: /^data:image\/jpeg;base64,/.test(item.photo) ? item.photo : '',
-        done: phases.map(() => false)
-      }))
-      return copy
-    })
-    if (!imported.length) throw Error()
-    const empty = data.length === 1 && !o.items.length && !o.notes && !o.draft
-    const next = empty ? imported : data.concat(imported)
-    localStorage.setItem('shopper-v1', JSON.stringify(next))
-    data = next
-    switchTo(imported[0])
-  } catch {
-    msg('Check the Cart Check batch file and available browser storage.')
-  }
-  return
-}
-let ids='orders add rename remove demo save scan file'.split(' ');ids.forEach(id=>$(id).disabled=true);cancel=false;$('stop').hidden=false;let w,v=$('clip'),img
-try{
-clearVideo();msg('Loading English text recognition…')
-if(!window.Tesseract)await new Promise((ok,no)=>{let s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=()=>no(Error('OCR download failed. Check connectivity or paste text.'));document.head.append(s)})
-w=await Tesseract.createWorker('eng');await w.setParameters({tessedit_pageseg_mode:'6'})
-let frames=1
-if(f.type.startsWith('image'))img=await createImageBitmap(f)
-else{let ready=waitFor(v,'loadeddata');v.src=URL.createObjectURL(f);v.hidden=false;v.controls=false;v.preload='auto';v.load();await ready;if(!Number.isFinite(v.duration))throw Error('Unknown duration');frames=Math.max(1,Math.ceil(v.duration*4))}
-let canvas=document.createElement('canvas'),ctx=canvas.getContext('2d'),src=img||v,width=img?img.width:v.videoWidth;canvas.width=Math.min(1200,width);canvas.height=Math.round((img?img.height:v.videoHeight)*canvas.width/width)
-let key=s=>s.toLowerCase().replace(/\s+/g,' ').trim(),seen=new Set([...o.items.map(r=>key(r.line)),...o.draft.split('\n').map(key)]),added=0
-for(let i=0;i<frames&&!cancel;i++){
-msg('Reading '+(i+1)+' of '+frames+' · '+added+' new lines')
-if(!img){let ready=waitFor(v,'seeked');v.currentTime=(i+.5)*v.duration/frames;await ready}
-ctx.drawImage(src,0,0,canvas.width,canvas.height)
-let result=await w.recognize(canvas)
-for(let line of result.data.text.split('\n').map(s=>s.trim()))if(line&&!seen.has(key(line))){seen.add(key(line));$('draft').value+=($('draft').value?'\n':'')+line;added++}
-$('draft').oninput()
-}
-msg((cancel?'Stopped. ':'Finished. ')+added+' new lines. Verify every row before adding.')
-}catch(e){msg(String(e.message||e)+' • Review any partial results.')}finally{v.controls=true;ids.forEach(id=>$(id).disabled=false);$('stop').hidden=true;img?.close();if(w)await w.terminate()}
-}
-switchTo(o)
-</script></html>
+article div{flex-wrap:wrap}article label{flex-basis:100%}article button{padding:9px 16px}header select{width:50%}img{border-radius:8px} article strong{line-height:1.45}.tag{display:inline-block;background:#e7f4ec;color:#114f40;font-weight:650;padding:5px 8px;border-radius:7px;margin:3px 4px 0 0}article label{min-width:0}#draft{font-size:16px;line-height:1.55}#floor label{margin-top:10px}#floor select{flex:1;width:60%;height:46px;padding:5px 7px}#floor button{padding:10px}#aisle{width:5em;flex:1}#floor a{color:#12604c}#floor p{margin:9px 0}#windowMap{overflow:auto;max-height:54vh;border:1px solid #ccd8d4;border-radius:10px}#paper{position:relative}#plan{display:block;width:100%}#pins i{position:absolute;width:34px;height:34px;transform:translate(-50%,-50%);border:3px solid #0862d9;border-radius:50%;box-shadow:0 0 0 3px white,0 0 0 6px #0862d94a}#focusItem{font-weight:650}#floor summary{padding:5px 0}#floor div{flex-wrap:wrap}</style>
+<style>
+body{font-family:Arial,sans-serif;background:#f0f4f5;color:#172f38}main{max-width:1180px}header{background:#103640;border-radius:18px}h1{font-size:32px;margin:6px 0}header p{margin:4px 0;color:#d9eae8}header small{color:#b1f2cc}section{min-width:0}button,select,input{min-height:44px}button:hover{border-color:#15725a}button:disabled{opacity:.55}button.active,.go{background:#146553;color:white}button:focus-visible,input:focus-visible{outline:3px solid #e38416}div{flex-wrap:wrap}summary{padding:5px}#floor select{height:46px}#metric{font-size:20px;font-weight:bold}#toolbar{background:#f0f4f5;position:sticky;top:0;z-index:3;padding:7px 0}nav{margin:0 0 7px;gap:4px}#search{flex:1;width:130px}#bar{margin:3px 0}.columns{display:grid;grid-template-columns:1fr 1fr;gap:15px;align-items:start}.blue{--c:#075da7;--bg:#e8f4ff}.red{--c:#ac2539;--bg:#fff0f0}h2,h3{font-size:18px;margin:0;padding:14px;border-radius:14px 14px 0 0;background:var(--c,#274951);color:white}h3{margin-top:10px}article{border-left:5px solid var(--c);padding:13px;margin:0 0 2px;border-radius:0 0 9px 9px;display:grid;grid-template-columns:74px 1fr;gap:12px;overflow-wrap:anywhere}article img{width:74px;height:74px;object-fit:contain}article strong{line-height:1.35}article button{padding:7px 10px;font-size:14px}article b{display:inline-block;color:var(--c);background:var(--bg);padding:5px 7px;border-radius:6px;font-size:13px;margin:4px 4px 4px 0}article .act{grid-column:1/-1}article .check{margin-left:auto;color:white;background:var(--c)}.badge{font-size:12px;letter-spacing:1px;font-weight:bold;color:var(--c);margin-bottom:4px}#err{color:#9d2335;font-weight:bold}#review input{width:100%}#review article{grid-template-columns:58px 1fr}#review img{width:58px;height:58px}#review select{max-width:100%}#entry:not([open]),#floor:not([open]){display:none}#tools{margin:10px 0}#tools button{flex:auto}#hint{margin:3px 0 10px}#notice{color:#37535b}dialog{max-width:min(94%,540px);border:0;border-radius:18px;color:inherit}dialog::backdrop{background:#102e39aa}dialog img{display:block;margin:auto;width:160px}dialog label{display:grid;gap:4px;margin:9px 0}dialog input{width:100%}#scope{max-width:135px}#entry select{max-width:100%}#summary{background:white;padding:15px;border-radius:12px;margin:10px 0}#summary p{margin:5px 0}#remaining{font-size:14px}input[type=checkbox]{min-height:28px}#tabs button{font-size:15px}#demoFlag{color:#ffdc99}#viewer div{flex-wrap:wrap}
+@media(max-width:800px){main{padding:10px}.columns{grid-template-columns:1fr}header{padding:15px}h1{font-size:26px}#tabs button{font-size:13px}#toolbar button,#toolbar select{padding:7px;font-size:14px}#toolbar input{padding:8px}article{grid-template-columns:58px 1fr;padding:10px;gap:8px}article img{width:58px;height:58px}#toolbar{position:static}#tabs{position:sticky;top:0}#scope{max-width:110px}}
+@media print{#tools,#toolbar,details,button,footer,#hint,.act{display:none!important}article{break-inside:avoid}.columns{display:block}.columns>section+section{break-before:page}*{print-color-adjust:exact}}
+</style>
+<meta name="theme-color" content="#f4f6f2"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Shopper"><link rel="apple-touch-icon" href="touch.png"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css">
+<main><div id="mast"><div id="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M2 9h20l-3 11H5L2 9Zm4 0 4-6m8 6-4-6M9 13v3m6-3v3"/></svg>Shopper</div><div><span id="sync" role="status"></span><button id="mode"></button></div></div>
+<header><div id="hero"><section><small id="kicker">LIVE BATCH</small><h1 id="heading"></h1><p id="demoFlag"></p><p id="metric"></p></section><button id="storeLabel"></button><button id="entryBtn">+ Add items</button></div></header>
+<div id="toolsRow"><div id="tools"><button id="floorBtn">Floor plan</button><button id="undo">Undo</button><button id="report">Summary</button><button id="settings">Batch tools</button></div></div>
+<div id="notice" role="status"></div><output id="err" role="alert"></output>
+<details id="floor">
+<summary>Store floor plan</summary>
+<label>County<select id="county"><option value="">All counties</option><option>Galveston</option><option>Travis</option><option>Williamson</option></select></label>
+<label>Store<select id="shop"></select></label>
+<p id="address"></p>
+<section id="viewer" hidden>
+<div><input id="aisle" type="number" min="1" max="99" inputmode="numeric" placeholder="Aisle #" aria-label="Aisle number"><button id="locate" class="go">Find</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="fit">Fit</button></div>
+<p id="focusItem" role="status"></p>
+<section id="windowMap" tabindex="0" aria-label="Scrollable H-E-B floor plan"><section id="paper"><img id="plan" alt=""><section id="pins"></section></section></section>
+<p>Use + to zoom, then scroll the image. Rings mark printed numbers. Confirm the exact section and shelf in Runner. Store layouts can change.</p>
+</section>
+<a id="official" target="_blank" rel="noopener noreferrer" hidden></a>
+<button id="back" hidden>Back to product</button></details>
+
+
+<details id="entry"><summary>Import &amp; check products</summary>
+<p>Use portrait Runner screenshots or a slow recording with blue and red badges. Keep customer details out of view. Recognition runs on this device. Download the scanner once while online. Review each crop, order, quantity and location before saving. Repeated views can produce variants.</p>
+<input type="file" id="file" aria-label="Screenshot or video" accept="image/*,video/*"><video id="clip" hidden muted playsinline></video>
+<div><button id="scan">Scan both orders</button><button id="stop" hidden>Stop</button></div>
+<output id="status" aria-live="polite"></output>
+<p>Or paste one product per line. Use a vertical bar before the location and another before an optional bag label.</p>
+<select id="target" aria-label="Order for pasted products"><option>01 · Blue</option><option>02 · Red</option></select>
+<textarea aria-label="Product lines" id="manual" rows="3" placeholder="2 × Milk | Dairy · Section A1 · Shelf 2 | Cold 1"></textarea>
+<button id="stage">Review text</button><section id="review"></section>
+<div><button id="commit" class="go">Add selected</button><button id="discard">Clear review</button></div></details>
+<details id="manage"><summary>Batch tools</summary>
+<p><button id="offline">Download offline pack</button> <span id="pack" role="status"></span></p><section id="older"></section><p><a href="classic.html">Open original Shopper</a> · <a href="guide.html">Quick guide</a></p><textarea id="notes" aria-label="Batch notes" placeholder="Bag count, separate fragile items… Avoid customer details."></textarea>
+<div><button id="backup">Save backup</button><button id="restore">Restore file</button><button id="reset">Clear this batch</button><button id="print">Print both orders</button></div>
+<input type="file" hidden id="restoreFile" accept=".json,.html"><p>Backup includes pictures, notes and progress. Store privately. Restore accepts this version's JSON or a Cart Check batch HTML file. Export before clearing browser storage or switching devices.</p></details>
+<section id="start"><h2>Start your shopping list</h2><p>Import a Runner screenshot or recording, or type your items. Blue and red orders stay separate.</p><div><button class="go" id="startScan">Scan a list</button><button id="type">Enter items</button><button id="try">Try a sample</button></div></section>
+<section id="toolbar"><nav id="tabs"></nav><div id="picker"></div><div><input type="search" id="search" placeholder="Product, aisle, bag…" aria-label="Search products">
+<select id="scope" aria-label="Show order"><option value="all">Both orders</option><option value="0">01 · Blue</option><option value="1">02 · Red</option></select>
+<button id="view"></button><button id="remaining">Pending only</button></div>
+<progress id="bar" aria-label="Phase progress" max="1"></progress><div id="count" role="status"></div></section>
+<section id="summary" hidden></section><p id="hint"></p><section id="action"></section><section id="list"></section>
+<dialog id="photo"><img alt="Product detail"><p></p><button>Close</button></dialog>
+<footer><a href="guide.html">Quick guide</a> · Independent checklist • Verify changes, payment and handoff in Runner. A check here never submits an order. Maps are saved H-E-B guides and may differ from the store. Unconfirmed drafts are temporary.</footer>
+<dialog id="editor"><form id="editForm"><h2>Edit product</h2><img id="large" alt=""><label>Order<select id="owner"><option>01 · Blue</option><option>02 · Red</option></select></label><label>Product &amp; size<input id="name" required maxlength="250"></label><label>Quantity<input type="number" min="1" max="999" id="qty" required></label><label>Aisle or department<input id="loc" maxlength="120"></label><label>Section<input id="sec" maxlength="30"></label><label>Shelf<input id="shelf" maxlength="30"></label><label>Bag label<input id="bag" maxlength="50"></label><p>Changing the product, quantity or order resets its checks.</p><div><button class="go">Save</button><button type="button" id="cancelEdit">Cancel</button><button type="button" id="remove">Delete</button></div></form></dialog><div id="dock" role="navigation" aria-label="Quick actions"></div></main>
+<script src="catalog.js"></script><script src="sample.js"></script><script src="app.js"></script><script src="mobile.js"></script></html>
