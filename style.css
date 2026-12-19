@@ -147,3 +147,8 @@ body:has(input:focus,textarea:focus) #dock{display:none}
 #entry,#manage,#floor{scroll-margin-bottom:100px}
 #entry button,#floor button,#manage button{min-height:46px}
 }
+#review>strong{display:block;position:sticky;top:0;background:var(--pine);color:white;z-index:2;padding:13px;border-radius:12px;margin-top:12px;font-size:15px}
+#review details{border:1px solid #dfc995;background:#fff9ea;padding:9px}
+#review details summary{line-height:1.5;min-height:44px}
+#review details article{display:block}
+#review details article>img{float:right}

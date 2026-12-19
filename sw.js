@@ -1,4 +1,4 @@
-const version='shopper-v31'
+const version='shopper-v32'
 const shell=['./','index.html','style.css','app.js','mobile.js','catalog.js','sample.js','touch.png','guide.html','manifest.webmanifest']
 const engine=['ocr/tesseract.min.js','ocr/worker.js','ocr/eng.traineddata.gz']
 self.addEventListener('install',e=>e.waitUntil(caches.open(version).then(c=>c.addAll(shell))))

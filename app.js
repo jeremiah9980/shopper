@@ -194,22 +194,47 @@ $('restoreFile').onchange=async e=>{
  }catch{alert('Could not restore. Check file format and available browser storage.')}
 }
 function candidate(line,owner,photo='',raw=''){
- const duplicate=pending.some(q=>q.owner===owner&&clean(q.line)===clean(line))||o.rows.some(r=>r.owner===owner&&clean(lineOf(r))===clean(line))
+ const compact=t=>clean(t.split('|')[0]).replace(/[^a-z0-9]/g,'')
+ const similar=(a,b)=>{
+  a=compact(a);b=compact(b)
+  if(a.length<12||Math.abs(a.length-b.length)>2)return false
+  let row=Array.from({length:b.length+1},(_,i)=>i)
+  for(let i=1;i<=a.length;i++){
+   const next=[i]
+   for(let j=1;j<=b.length;j++)next.push(Math.min(row[j]+1,next[j-1]+1,row[j-1]+Number(a[i-1]!==b[j-1])))
+   row=next
+  }
+  return row[b.length]<=2
+ }
+ const possible=!!line&&pending.some(q=>q.owner===owner&&q.proof&&similar(line,q.line))
+ const duplicate=possible||pending.some(q=>q.owner===owner&&clean(q.line)===clean(line))||o.rows.some(r=>r.owner===owner&&clean(lineOf(r))===clean(line))
  pending.push({line,owner,photo,raw,selected:!!line&&!duplicate,duplicate})
 }
 function review(){
  const list=$('review');list.replaceChildren()
+ const count=el('strong'),other=el('details'),head=el('summary')
+ const updateCount=()=>{
+ const n=pending.filter(q=>q.selected).length
+ count.textContent=n+' selected · '+pending.filter(q=>q.selected&&q.owner===0).length+' blue · '+pending.filter(q=>q.selected&&q.owner===1).length+' red'
+ $('commit').textContent='Add '+n+' selected'
+ }
+ if(pending.length){list.append(count);other.append(head);updateCount()}
  for(const q of pending){
  const box=el('article',undefined,colors[q.owner]),img=el('img'),body=el('section'),check=el('input'),input=el('textarea'),sel=el('select')
- img.src=q.photo;img.alt='';check.type='checkbox';check.checked=q.selected;check.onchange=()=>q.selected=check.checked
- const label=el('label');label.append(check,q.duplicate?'Possible repeat':q.raw?'Needs correction':'Include')
- sel.append(...labels.map(t=>new Option(t)));sel.selectedIndex=q.owner;sel.ariaLabel='Destination order';sel.onchange=()=>{q.owner=sel.selectedIndex;box.className=colors[q.owner]}
+ img.src=q.photo;img.alt='';check.type='checkbox';check.checked=q.selected;check.onchange=()=>{q.selected=check.checked;updateCount()}
+ const label=el('label');label.append(check,q.raw?'Needs correction':q.duplicate?'Possible repeat':'Include')
+ sel.append(...labels.map(t=>new Option(t)));sel.selectedIndex=q.owner;sel.ariaLabel='Destination order';sel.onchange=()=>{q.owner=sel.selectedIndex;box.className=colors[q.owner];updateCount()}
  input.value=q.line;input.rows=3;input.ariaLabel='Product and location';input.oninput=()=>q.line=input.value
  body.append(label,sel)
  if(q.proof){const proof=el('img');proof.src=q.proof;proof.alt='Original Runner text crop';proof.style.cssText='display:block;width:100%;max-width:310px;height:auto;margin-top:6px';body.append(proof)}
  body.append(input)
  if(q.raw)body.append(el('p',q.raw))
- box.append(q.photo?img:el('span'),body);list.append(box)
+ box.append(q.photo?img:el('span'),body);(q.raw||q.duplicate?other:list).append(box)
+ }
+ if(other.children.length>1){
+ head.textContent='Review '+(other.children.length-1)+' incomplete or similar readings'
+ other.open=!pending.some(q=>q.selected)
+ list.append(other)
  }
  $('commit').hidden=$('discard').hidden=!pending.length
 }
